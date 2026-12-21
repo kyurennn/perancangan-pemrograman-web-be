@@ -1,4 +1,3 @@
-// src/ai/dto/parse-task.dto.ts
 import { IsString, MaxLength, MinLength } from 'class-validator';
 
 export class ParseTaskDto {

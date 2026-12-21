@@ -1,4 +1,3 @@
-// src/ai/ai.service.ts
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Priority } from '@prisma/client';
@@ -19,8 +18,7 @@ export class AiService {
 
   constructor(private readonly config: ConfigService) {
     this.apiKey = this.config.get<string>('GROQ_API_KEY');
-    this.model =
-      this.config.get<string>('GROQ_MODEL') ?? 'openai/gpt-oss-120b';
+    this.model = this.config.get<string>('GROQ_MODEL') ?? 'openai/gpt-oss-120b';
   }
 
   async parseTask(text: string): Promise<ParsedTask> {
@@ -30,10 +28,7 @@ export class AiService {
 
     const now = new Date();
     const today = now.toISOString().slice(0, 10);
-    const dayName = now.toLocaleDateString('id-ID', {
-      weekday: 'long',
-      timeZone: 'UTC',
-    });
+    const dayName = now.toLocaleDateString('id-ID', { weekday: 'long', timeZone: 'UTC' });
     const systemPrompt = `Kamu adalah asisten yang mengubah kalimat bebas berbahasa Indonesia menjadi data task terstruktur.
 Tanggal hari ini adalah ${dayName}, ${today}. Gunakan ini untuk menghitung tanggal relatif seperti "besok" atau "Jumat depan" dengan tepat.
 Balas HANYA dengan JSON, tanpa teks lain, dengan bentuk persis:
@@ -58,18 +53,13 @@ Balas HANYA dengan JSON, tanpa teks lain, dengan bentuk persis:
         }),
       });
     } catch (err) {
-      this.logger.error(
-        'Gagal menghubungi Groq API',
-        err instanceof Error ? err.stack : err,
-      );
+      this.logger.error('Gagal menghubungi Groq API', err instanceof Error ? err.stack : err);
       throw new BadGatewayException('Gagal menghubungi layanan AI');
     }
 
     if (!response.ok) {
       this.logger.error(`Groq API merespons status ${response.status}`);
-      throw new BadGatewayException(
-        'Layanan AI sedang bermasalah, coba lagi nanti',
-      );
+      throw new BadGatewayException('Layanan AI sedang bermasalah, coba lagi nanti');
     }
 
     const body = (await response.json()) as GroqChatResponse;
@@ -87,9 +77,7 @@ Balas HANYA dengan JSON, tanpa teks lain, dengan bentuk persis:
       parsed = JSON.parse(rawContent) as Record<string, unknown>;
     } catch {
       this.logger.warn(`Groq membalas JSON tidak valid: ${rawContent}`);
-      throw new BadGatewayException(
-        'Layanan AI membalas format yang tidak terduga',
-      );
+      throw new BadGatewayException('Layanan AI membalas format yang tidak terduga');
     }
 
     const title =
@@ -98,14 +86,12 @@ Balas HANYA dengan JSON, tanpa teks lain, dengan bentuk persis:
         : fallbackTitle.slice(0, 200);
 
     const description =
-      typeof parsed.description === 'string' &&
-      parsed.description.trim().length > 0
+      typeof parsed.description === 'string' && parsed.description.trim().length > 0
         ? parsed.description.trim()
         : undefined;
 
     const dueDate =
-      typeof parsed.dueDate === 'string' &&
-      !Number.isNaN(Date.parse(parsed.dueDate))
+      typeof parsed.dueDate === 'string' && !Number.isNaN(Date.parse(parsed.dueDate))
         ? new Date(parsed.dueDate).toISOString()
         : undefined;
 

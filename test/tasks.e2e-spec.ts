@@ -1,17 +1,20 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { randomUUID } from 'node:crypto';
+import { randomUUID } from 'crypto';
 import request from 'supertest';
+import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { HttpExceptionFilter } from '../src/common/filters/http-exception.filter';
 import { PrismaService } from '../src/prisma/prisma.service';
 
-describe('Tasks & Auth (E2E)', () => {
-  let app: INestApplication;
+describe('Auth + Tasks (e2e)', () => {
+  let app: INestApplication<App>;
   let prisma: PrismaService;
-  const testEmail = `e2e-${randomUUID()}@example.com`;
-  let accessToken = '';
-  let createdTaskId = '';
+
+  const email = `e2e-${randomUUID()}@example.com`;
+  const password = 'password123';
+  let accessToken: string;
+  let createdTaskId: string;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -20,41 +23,61 @@ describe('Tasks & Auth (E2E)', () => {
 
     app = moduleFixture.createNestApplication();
     app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
+      new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }),
     );
     app.useGlobalFilters(new HttpExceptionFilter());
     await app.init();
 
-    prisma = app.get(PrismaService);
+    prisma = moduleFixture.get(PrismaService);
   });
 
   afterAll(async () => {
     if (createdTaskId) {
       await prisma.task.deleteMany({ where: { id: createdTaskId } });
     }
-    await prisma.user.deleteMany({ where: { email: testEmail } });
+    await prisma.user.deleteMany({ where: { email } });
     await app.close();
   });
 
-  it('GET /tasks tanpa token -> 401', async () => {
+  it('GET /tasks without token -> 401', async () => {
     await request(app.getHttpServer()).get('/tasks').expect(401);
   });
 
-  it('POST /auth/register membuat user dan mengembalikan accessToken', async () => {
+  it('POST /auth/register -> 201 with accessToken', async () => {
     const res = await request(app.getHttpServer())
       .post('/auth/register')
-      .send({ email: testEmail, password: 'Password123!' })
+      .send({ email, password })
       .expect(201);
+
+    expect(res.body.accessToken).toEqual(expect.any(String));
+    expect(res.body.user.email).toBe(email);
+  });
+
+  it('POST /auth/register duplicate email -> 409', async () => {
+    await request(app.getHttpServer())
+      .post('/auth/register')
+      .send({ email, password })
+      .expect(409);
+  });
+
+  it('POST /auth/login wrong password -> 401', async () => {
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email, password: 'wrong-password' })
+      .expect(401);
+  });
+
+  it('POST /auth/login correct credentials -> 200 with accessToken', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email, password })
+      .expect(200);
 
     expect(res.body.accessToken).toEqual(expect.any(String));
     accessToken = res.body.accessToken;
   });
 
-  it('POST /tasks tanpa title -> 400', async () => {
+  it('POST /tasks without title -> 400', async () => {
     await request(app.getHttpServer())
       .post('/tasks')
       .set('Authorization', `Bearer ${accessToken}`)
@@ -62,7 +85,7 @@ describe('Tasks & Auth (E2E)', () => {
       .expect(400);
   });
 
-  it('POST /tasks body valid + token -> 201', async () => {
+  it('POST /tasks with valid body and token -> 201', async () => {
     const res = await request(app.getHttpServer())
       .post('/tasks')
       .set('Authorization', `Bearer ${accessToken}`)
@@ -74,19 +97,17 @@ describe('Tasks & Auth (E2E)', () => {
     createdTaskId = res.body.id;
   });
 
-  it('GET /tasks dengan token -> 200 dan memuat task yang dibuat', async () => {
+  it('GET /tasks with token -> 200 and includes created task', async () => {
     const res = await request(app.getHttpServer())
       .get('/tasks')
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(200);
 
     expect(Array.isArray(res.body)).toBe(true);
-    expect(
-      res.body.some((t: { id: string }) => t.id === createdTaskId),
-    ).toBe(true);
+    expect(res.body.some((task: { id: string }) => task.id === createdTaskId)).toBe(true);
   });
 
-  it('PATCH /tasks/:id menandai task selesai', async () => {
+  it('PATCH /tasks/:id marks task as done', async () => {
     const res = await request(app.getHttpServer())
       .patch(`/tasks/${createdTaskId}`)
       .set('Authorization', `Bearer ${accessToken}`)
@@ -103,7 +124,7 @@ describe('Tasks & Auth (E2E)', () => {
       .expect(204);
   });
 
-  it('GET /tasks/:id setelah dihapus -> 404', async () => {
+  it('GET /tasks/:id after delete -> 404', async () => {
     await request(app.getHttpServer())
       .get(`/tasks/${createdTaskId}`)
       .set('Authorization', `Bearer ${accessToken}`)

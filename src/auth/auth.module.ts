@@ -1,9 +1,8 @@
-// src/auth/auth.module.ts
 import { Module } from '@nestjs/common';
 import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
-import { JWT_EXPIRES_IN, JWT_SECRET } from './auth.constants';
 import { AuthController } from './auth.controller';
+import { JWT_EXPIRES_IN, JWT_SECRET } from './auth.constants';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 

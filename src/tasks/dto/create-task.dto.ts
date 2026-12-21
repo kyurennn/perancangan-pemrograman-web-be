@@ -1,13 +1,5 @@
-// src/tasks/dto/create-task.dto.ts
-import {
-  IsDateString,
-  IsIn,
-  IsOptional,
-  IsString,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
-import type { Priority } from '../entities/task.entity';
+import { IsDateString, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import type { Priority } from '@prisma/client';
 
 export class CreateTaskDto {
   @IsString()
